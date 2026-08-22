@@ -3,6 +3,7 @@ import { SetupNotice } from '@/components/SetupNotice';
 import { SOURCES } from '@/lib/sources';
 import { STATUS_LABELS, type Status } from '@/lib/types';
 import { signOut } from '@/app/actions';
+import { RunCollection } from '@/components/RunCollection';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,14 @@ export default async function SourcesPage() {
           Collecte automatique chaque matin à 6 h. Une source en échec n’empêche pas les autres.
         </p>
       </div>
+
+      <section className="bp-card rounded-xl p-5">
+        <h2 className="font-display mb-1 text-sm font-bold">Collecte manuelle</h2>
+        <p className="mb-3 text-sm text-gris">
+          À utiliser pour le premier remplissage, ou pour rattraper une collecte manquée.
+        </p>
+        <RunCollection />
+      </section>
 
       <section className="bp-card overflow-hidden rounded-xl">
         <table className="w-full text-sm">

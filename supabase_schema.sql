@@ -107,3 +107,9 @@ create policy ao_tenders_write on public.ao_tenders
 drop policy if exists ao_source_runs_read on public.ao_source_runs;
 create policy ao_source_runs_read on public.ao_source_runs
   for select to authenticated using (true);
+
+-- Une collecte lancée depuis l'interface s'exécute sous la session de
+-- l'utilisateur : sans droit d'insertion, elle ne pourrait pas se journaliser.
+drop policy if exists ao_source_runs_write on public.ao_source_runs;
+create policy ao_source_runs_write on public.ao_source_runs
+  for insert to authenticated with check (true);

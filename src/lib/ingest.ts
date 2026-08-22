@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from './supabase/admin';
 import { scoreTender } from './scoring';
 import { runAllSources } from './sources';
@@ -33,13 +34,24 @@ export type IngestReport = {
   error?: string;
 };
 
+type IngestOptions = {
+  only?: string[];
+  /**
+   * Client à utiliser pour écrire. Le cron n'a pas de session et passe donc par
+   * la clé de service ; une collecte lancée depuis l'interface réutilise la
+   * session de l'utilisateur, ce qui évite d'exiger cette clé pour démarrer.
+   */
+  client?: SupabaseClient;
+};
+
 /**
  * Collecte toutes les sources actives et écrit le résultat en base.
  * Les colonnes du pipeline (statut, notes) ne sont jamais écrasées : une
  * collecte ne doit pas effacer le travail commercial déjà fait sur un avis.
  */
-export async function ingestAllSources(only?: string[]): Promise<IngestReport[]> {
-  const supabase = createAdminClient();
+export async function ingestAllSources(options: IngestOptions = {}): Promise<IngestReport[]> {
+  const { only, client } = options;
+  const supabase = client ?? createAdminClient();
   const results = await runAllSources(only);
 
   // Un seul aller-retour pour connaître ce qui existe déjà.
@@ -135,7 +147,10 @@ export async function ingestAllSources(only?: string[]): Promise<IngestReport[]>
     });
   }
 
-  await supabase.from('ao_source_runs').insert(
+  // Le journal est secondaire : s'il échoue, les avis sont déjà enregistrés et
+  // la collecte ne doit pas être signalée en erreur. Mais l'échec doit se voir,
+  // sinon un droit manquant reste invisible.
+  const { error: logError } = await supabase.from('ao_source_runs').insert(
     reports.map((report) => ({
       source: report.source,
       ok: report.ok,
@@ -145,6 +160,20 @@ export async function ingestAllSources(only?: string[]): Promise<IngestReport[]>
       error: report.error ?? null,
     })),
   );
+
+  if (logError) {
+    return [
+      ...reports,
+      {
+        source: 'journal',
+        ok: false,
+        found: 0,
+        inserted: 0,
+        durationMs: 0,
+        error: `Journalisation impossible : ${logError.message}`,
+      },
+    ];
+  }
 
   return reports;
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { ingestAllSources } from '@/lib/ingest';
 import { parseAnnouncement } from '@/lib/parse-pasted';
 import { scoreTender } from '@/lib/scoring';
 import { titleKeyOf } from '@/lib/ingest';
@@ -84,6 +85,27 @@ export async function createManualTender(formData: FormData) {
   revalidatePath('/');
   revalidatePath('/pipeline');
   redirect(`/avis/${data.id}`);
+}
+
+/**
+ * Collecte déclenchée à la main depuis l'onglet Sources. Elle écrit sous la
+ * session de l'utilisateur : la clé de service n'est nécessaire que pour le
+ * cron, qui tourne sans personne de connecté.
+ */
+export async function runCollection() {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Connexion requise pour lancer une collecte.');
+
+  const reports = await ingestAllSources({ client: supabase });
+
+  // Ne pas revalider /sources : cette page porte le rapport de collecte dans
+  // l'état du composant, qu'un nouveau rendu effacerait aussitôt.
+  revalidatePath('/');
+  revalidatePath('/pipeline');
+  return reports;
 }
 
 export async function signOut() {

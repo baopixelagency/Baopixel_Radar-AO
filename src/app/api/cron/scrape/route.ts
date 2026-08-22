@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const only = request.nextUrl.searchParams.get('source')?.split(',').filter(Boolean);
 
   try {
-    const reports = await ingestAllSources(only?.length ? only : undefined);
+    const reports = await ingestAllSources({ only: only?.length ? only : undefined });
     return NextResponse.json({
       ranAt: new Date().toISOString(),
       reports,
