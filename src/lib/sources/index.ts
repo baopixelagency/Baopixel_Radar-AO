@@ -4,11 +4,13 @@ import { senoffreSource } from './senoffre';
 import { marchesDuSenegalSource } from './marchesdusenegal';
 import { tedSource } from './ted';
 import { undpSource } from './undp';
+import { ungmSource } from './ungm';
 import type { Source, SourceResult } from './types';
 
 export const SOURCES: Source[] = [
   tedSource,
   undpSource,
+  ungmSource,
   dcmpSource,
   pfongueSource,
   senoffreSource,
