@@ -1,0 +1,29 @@
+name: Collecte quotidienne
+
+# 06:00 à Dakar (UTC+0 toute l'année au Sénégal).
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch: # permet de déclencher à la main depuis l'onglet Actions
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    # Le portail DCMP est lent ; large marge plutôt qu'un job coupé en plein vol.
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Collecter les appels d'offres
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npx tsx scripts/collect.ts

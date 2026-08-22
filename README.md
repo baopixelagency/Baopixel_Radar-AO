@@ -85,16 +85,45 @@ Tester le parseur d'annonce collée :
 npx tsx scripts/check-parser.ts
 ```
 
-### 4. Déploiement Vercel
+### 4. Déploiement
 
-1. Pousser le dépôt sur GitHub, puis importer le projet dans Vercel.
-2. Renseigner les quatre variables d'environnement ci-dessus dans **Settings > Environment Variables**.
-3. Le cron de `vercel.json` (`0 6 * * *`) est enregistré automatiquement au déploiement.
+L'interface va sur Vercel, la collecte sur GitHub Actions. Cette séparation
+n'est pas cosmétique : le portail DCMP répond en 60 à 95 s, au-delà de ce
+qu'autorise une fonction Vercel en plan Hobby. Un runner GitHub n'a pas cette
+limite, et les scrapers sont du Node ordinaire qui n'a pas besoin de Vercel.
 
-> **Durée d'exécution.** La collecte DCMP prend 60 à 120 s à cause de la lenteur du portail.
-> La route déclare `maxDuration = 300`, valable sur un plan **Pro**. En plan **Hobby**, la
-> fonction est coupée à 60 s : le cron doit alors être découpé par source, une entrée par
-> source dans `vercel.json`, par exemple `/api/cron/scrape?source=dcmp`.
+**Le dépôt**
+
+```bash
+git remote add origin git@github.com:<compte>/veille-ao.git
+git push -u origin main
+```
+
+**L'interface, sur Vercel**
+
+1. Importer le dépôt dans Vercel.
+2. Renseigner les quatre variables d'environnement (Settings → Environment
+   Variables). `SUPABASE_SERVICE_ROLE_KEY` reste nécessaire pour la route
+   `/api/cron/scrape`, utilisable comme déclenchement manuel.
+3. Rattacher le domaine : Settings → Domains → `radarao.baopixel.com`. Il faut
+   au préalable **supprimer le CNAME existant** vers `baopixel.com` dans la zone
+   LWS, puis poser celui que Vercel indique. Un CNAME exclut tout autre
+   enregistrement sur le même nom.
+
+**La collecte, sur GitHub Actions**
+
+Le workflow `.github/workflows/collecte.yml` tourne chaque jour à 6 h UTC et se
+déclenche aussi à la main depuis l'onglet Actions. Ajouter deux secrets dans
+Settings → Secrets and variables → Actions :
+
+| Secret | Valeur |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | l'URL du projet Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | la clé `service_role` |
+
+Le job échoue seulement si **toutes** les sources tombent : une source
+indisponible est un événement normal, déjà journalisé dans `ao_source_runs` et
+visible dans l'onglet Sources.
 
 ## Ajouter une source
 
