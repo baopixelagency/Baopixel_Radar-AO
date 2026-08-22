@@ -1,0 +1,93 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { parseAnnouncement } from '@/lib/parse-pasted';
+import { scoreTender } from '@/lib/scoring';
+import { titleKeyOf } from '@/lib/ingest';
+import { STATUSES, type Status } from '@/lib/types';
+
+export async function updateStatus(id: string, status: Status) {
+  if (!STATUSES.includes(status)) throw new Error(`Statut inconnu : ${status}`);
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from('ao_tenders').update({ status }).eq('id', id);
+  if (error) throw new Error(`Mise à jour impossible : ${error.message}`);
+
+  revalidatePath('/');
+  revalidatePath('/pipeline');
+  revalidatePath(`/avis/${id}`);
+}
+
+export async function updateNotes(id: string, notes: string) {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from('ao_tenders').update({ notes }).eq('id', id);
+  if (error) throw new Error(`Enregistrement des notes impossible : ${error.message}`);
+
+  revalidatePath(`/avis/${id}`);
+}
+
+/** Pré-remplit le formulaire à partir d'un post LinkedIn ou d'un mail collé. */
+export async function analysePasted(raw: string) {
+  return parseAnnouncement(raw);
+}
+
+export async function createManualTender(formData: FormData) {
+  const value = (key: string) => (formData.get(key)?.toString().trim() || null);
+
+  const title = value('title');
+  if (!title) throw new Error('Le titre est obligatoire.');
+
+  const tender = {
+    source: 'manuel',
+    sourceLabel: value('sourceLabel') ?? 'Ajout manuel',
+    title,
+    organization: value('organization'),
+    deadline: value('deadline'),
+    url: value('url'),
+    contact: value('contact'),
+    budgetText: value('budgetText'),
+    description: value('description'),
+  };
+
+  const { score, reasons, tags } = scoreTender(tender);
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from('ao_tenders')
+    .insert({
+      fingerprint: `manuel:${titleKeyOf(title)}:${Date.now()}`,
+      title_key: titleKeyOf(title),
+      source: tender.source,
+      source_label: tender.sourceLabel,
+      title: tender.title,
+      organization: tender.organization,
+      url: tender.url,
+      contact: tender.contact,
+      budget_text: tender.budgetText,
+      description: tender.description,
+      deadline: tender.deadline,
+      score,
+      score_reasons: reasons,
+      tags,
+      // Un avis saisi à la main l'a été volontairement : il entre directement
+      // dans le pipeline plutôt que dans la file « nouveau ».
+      status: 'a_etudier',
+      is_manual: true,
+    })
+    .select('id')
+    .single();
+
+  if (error) throw new Error(`Enregistrement impossible : ${error.message}`);
+
+  revalidatePath('/');
+  revalidatePath('/pipeline');
+  redirect(`/avis/${data.id}`);
+}
+
+export async function signOut() {
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut();
+  redirect('/login');
+}

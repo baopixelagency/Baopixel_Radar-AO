@@ -1,26 +1,74 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
+/* Palette reprise de BaoPixel Studio Facturation, pour que les deux outils
+   internes aient la même identité. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bp-violet: #5c2d8c;
+  --bp-violet-d: #43206a;
+  --bp-violet-l: #f0ebf8;
+  --bp-violet-ll: #f8f5fc;
+  --bp-orange: #f47920;
+  --bp-orange-l: #fdf0e4;
+  --bp-noir: #1a1a1a;
+  --bp-gris: #6b6b6b;
+  --bp-gris-l: #9a9aa5;
+  --bp-line: #e9e6ef;
+  --bp-bg: #f6f5f9;
+  --bp-card: #ffffff;
+  --bp-green: #2e7d32;
+  --bp-red: #c62828;
+  --bp-shadow: 0 1px 2px rgb(28 20 50 / 4%), 0 8px 24px rgb(28 20 50 / 6%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bp-violet: #9a6fe0;
+    --bp-violet-d: #7a4fc0;
+    --bp-violet-l: #241c38;
+    --bp-violet-ll: #1b1529;
+    --bp-orange: #ff9a4d;
+    --bp-orange-l: #2e2013;
+    --bp-noir: #f1eef8;
+    --bp-gris: #b4aec4;
+    --bp-gris-l: #7a7490;
+    --bp-line: #2b2440;
+    --bp-bg: #100d1a;
+    --bp-card: #1b1629;
+    --bp-green: #5fbf6b;
+    --bp-red: #ef5350;
+    --bp-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 8px 24px rgb(0 0 0 / 45%);
   }
 }
 
+@theme inline {
+  --color-violet: var(--bp-violet);
+  --color-violet-d: var(--bp-violet-d);
+  --color-violet-l: var(--bp-violet-l);
+  --color-violet-ll: var(--bp-violet-ll);
+  --color-orange: var(--bp-orange);
+  --color-orange-l: var(--bp-orange-l);
+  --color-noir: var(--bp-noir);
+  --color-gris: var(--bp-gris);
+  --color-gris-l: var(--bp-gris-l);
+  --color-line: var(--bp-line);
+  --color-bg: var(--bp-bg);
+  --color-card: var(--bp-card);
+  --color-vert: var(--bp-green);
+  --color-rouge: var(--bp-red);
+
+  --font-display: 'Syne', system-ui, sans-serif;
+  --font-sans: 'Outfit', system-ui, sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bp-bg);
+  color: var(--bp-noir);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bp-card {
+  background: var(--bp-card);
+  border: 1px solid var(--bp-line);
+  box-shadow: var(--bp-shadow);
 }
