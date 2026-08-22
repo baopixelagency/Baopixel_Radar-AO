@@ -214,6 +214,21 @@ export function scoreTender(tender: ScrapedTender): ScoreResult {
       score += 8;
       reasons.push('+8 Délai confortable');
     }
+  } else {
+    // Sans date limite, l'ancienneté de publication est le seul indice. Un avis
+    // de 2023 sans échéance connue est clos, quel que soit son intérêt sur le
+    // papier : il ne doit pas pouvoir dominer le classement.
+    const publishedDaysAgo = daysUntil(tender.publishedAt);
+    if (publishedDaysAgo !== null) {
+      const age = -publishedDaysAgo;
+      if (age > 365) {
+        score -= 70;
+        reasons.push(`-70 Sans date limite, publié il y a ${age} j`);
+      } else if (age > 60) {
+        score -= 30;
+        reasons.push(`-30 Sans date limite, publié il y a ${age} j`);
+      }
+    }
   }
 
   // Les bailleurs et ONG correspondent au profil de références de BaoPixel.

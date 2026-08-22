@@ -23,6 +23,12 @@ function rethrow(error: SupabaseError, context: string): never {
   throw new Error(`${context} : ${error.message}`);
 }
 
+/**
+ * Au-delà de ce délai, un avis sans date limite est considéré comme périmé.
+ * Deux mois couvrent largement la durée de publication habituelle d'un marché.
+ */
+export const STALE_AFTER_DAYS = 60;
+
 export type TenderFilters = {
   search?: string;
   source?: string;
@@ -58,8 +64,23 @@ export async function fetchTenders(filters: TenderFilters = {}): Promise<Tender[
     query = query.gte('score', filters.minScore);
   }
   if (!filters.includeExpired) {
-    // Un avis sans date limite connue reste affiché : c'est fréquent hors DCMP.
-    query = query.or(`deadline.gte.${today},deadline.is.null`);
+    // Un avis sans date limite n'est pas forcément ouvert : plusieurs sources
+    // n'exposent pas cette date, et on se retrouve alors avec des annonces
+    // vieilles de plusieurs années. À défaut de date limite, on se rabat sur la
+    // date de publication et on écarte ce qui dépasse le délai de péremption.
+    const staleBefore = new Date(Date.now() - STALE_AFTER_DAYS * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+
+    query = query.or(
+      [
+        `deadline.gte.${today}`,
+        `and(deadline.is.null,published_at.gte.${staleBefore})`,
+        // Ni date limite ni publication : invérifiable, mais le cacher
+        // silencieusement serait pire. La carte le signale.
+        'and(deadline.is.null,published_at.is.null)',
+      ].join(','),
+    );
   }
 
   const { data, error } = await query;
