@@ -23,7 +23,9 @@ export default async function RadarPage({ searchParams }: { searchParams: Search
       search: first(params.q),
       source: first(params.source),
       status: (first(params.statut) as Status | 'tous') ?? 'tous',
-      minScore: Number(first(params.score) ?? 35),
+      // Par défaut on montre tout ce qui a été collecté, trié par pertinence.
+      // Un seuil élevé donnait un Radar vide alors que la base était pleine.
+      minScore: Number(first(params.score) ?? 0),
       includeExpired: first(params.echus) === '1',
     });
   } catch (error) {

@@ -14,9 +14,9 @@ const SOURCES = [
 ];
 
 const SCORES = [
-  { value: '35', label: 'Pertinents (≥ 35)' },
-  { value: '20', label: 'Élargi (≥ 20)' },
-  { value: '0', label: 'Tout, même le bruit' },
+  { value: '0', label: 'Tout ce qui a été trouvé' },
+  { value: '20', label: 'Filtré (≥ 20)' },
+  { value: '35', label: 'Seulement les pertinents (≥ 35)' },
 ];
 
 export function Filters() {
@@ -75,7 +75,7 @@ export function Filters() {
       </select>
 
       <select
-        value={params.get('score') ?? '35'}
+        value={params.get('score') ?? '0'}
         disabled={pending}
         onChange={(event) => update('score', event.target.value)}
         className={selectClass}

@@ -115,6 +115,48 @@ function parseRows(html: string, country: string): ScrapedTender[] {
   return tenders;
 }
 
+/**
+ * La liste ne porte que le titre. La description vit sur la fiche, sous un
+ * bloc « Description », et elle compte double : un intitulé vague comme
+ * « Recrutement d'un consultant » ne révèle son objet que dans le corps.
+ */
+async function fetchDescription(noticeId: string): Promise<string | null> {
+  const response = await fetch(`https://www.ungm.org/Public/Notice/${noticeId}`, {
+    headers: { 'user-agent': UA },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) return null;
+
+  const $ = cheerio.load(await response.text());
+  let description: string | null = null;
+
+  $('.ungm-list-item').each((_, item) => {
+    const $item = $(item);
+    if ($item.find('.title').first().text().trim() !== 'Description') return;
+    const text = $item.find('.title').first().next().text().replace(/\s+/g, ' ').trim();
+    if (text) description = text.slice(0, 4000);
+  });
+
+  return description;
+}
+
+/** Exécute `worker` sur `items` avec une concurrence bornée. */
+async function mapWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (cursor < items.length) await worker(items[cursor++]);
+    }),
+  );
+}
+
+/** Plafond de fiches consultées, pour borner la durée de la collecte. */
+const MAX_DESCRIPTIONS = 45;
+
 async function scrape(): Promise<ScrapedTender[]> {
   const entries = Object.entries(PAYS);
   const collected: ScrapedTender[] = [];
@@ -140,7 +182,24 @@ async function scrape(): Promise<ScrapedTender[]> {
     unique.set(tender.externalId!, tender);
   }
 
-  return [...unique.values()];
+  const tenders = [...unique.values()];
+
+  // On ne charge la description que des avis encore ouverts : les échus ne
+  // seront de toute façon pas retenus, et chaque fiche coûte une requête.
+  const today = new Date().toISOString().slice(0, 10);
+  const open = tenders
+    .filter((tender) => !tender.deadline || tender.deadline >= today)
+    .slice(0, MAX_DESCRIPTIONS);
+
+  await mapWithConcurrency(open, 4, async (tender) => {
+    try {
+      tender.description = await fetchDescription(tender.externalId!);
+    } catch {
+      // La description est un bonus : l'avis reste exploitable sans elle.
+    }
+  });
+
+  return tenders;
 }
 
 export const ungmSource: Source = {
