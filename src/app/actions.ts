@@ -8,8 +8,8 @@ import { parseAnnouncement } from '@/lib/parse-pasted';
 import { scoreTender } from '@/lib/scoring';
 import { titleKeyOf } from '@/lib/ingest';
 import { STATUSES, type Status } from '@/lib/types';
-import { ingestCompanies } from '@/lib/prospection/ingest';
-import type { SecteurId } from '@/lib/prospection/osm';
+import { ingestCompanies, ingestStartupNews } from '@/lib/prospection/ingest';
+import type { SecteurId, ZoneId } from '@/lib/prospection/osm';
 import { COMPANY_STATUSES, type CompanyStatus } from '@/lib/prospection/types';
 
 export async function updateStatus(id: string, status: Status) {
@@ -122,16 +122,29 @@ export async function updateCompanyStatus(id: string, status: CompanyStatus) {
 }
 
 /** Collecte d'entreprises lancée depuis l'interface, sous la session en cours. */
-export async function runProspection(secteurs: string[], city: string) {
+export async function runProspection(secteurs: string[], zones: string[]) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Connexion requise pour lancer une collecte.');
 
-  const reports = await ingestCompanies(supabase, secteurs as SecteurId[], city.trim() || 'Dakar');
+  const reports = await ingestCompanies(supabase, secteurs as SecteurId[], zones as ZoneId[]);
   revalidatePath('/prospection');
   return reports;
+}
+
+/** Veille presse lancée à la main ; elle tourne aussi chaque jour via le cron. */
+export async function runStartupWatch() {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Connexion requise.');
+
+  const report = await ingestStartupNews(supabase);
+  revalidatePath('/prospection');
+  return report;
 }
 
 export async function signOut() {

@@ -11,17 +11,84 @@ const OVERPASS = 'https://overpass-api.de/api/interpreter';
  * de conserver durablement les coordonnées récupérées, ce qui le rend
  * inadapté au socle d'une base de prospection que l'on garde des mois.
  *
- * Couverture constatée sur Dakar : une soixantaine d'hôtels, dont un sur six
- * porte un téléphone. C'est partiel, mais ce qui s'y trouve est réel.
+ * Couverture constatée : 306 restaurants à Dakar dont 39 joignables, 212
+ * établissements sur la Petite Côte dont 58. C'est partiel, mais réel.
  */
 
-/** Familles d'établissements que BaoPixel peut démarcher. */
+/**
+ * Zones de prospection, définies par emprise géographique plutôt que par nom
+ * de commune : les limites administratives d'OpenStreetMap sont incomplètes au
+ * Sénégal, et « Saly » n'existe pas comme zone interrogeable.
+ * Ordre : sud, ouest, nord, est.
+ */
+export const ZONES = {
+  dakar: { label: 'Dakar et banlieue', bbox: [14.60, -17.60, 14.92, -17.10] },
+  'petite-cote': {
+    label: 'Petite Côte (Saly, Mbour, Somone, Nianing, Joal)',
+    bbox: [14.10, -17.15, 14.60, -16.80],
+  },
+  thies: { label: 'Thiès', bbox: [14.62, -17.15, 14.98, -16.75] },
+  'saint-louis': { label: 'Saint-Louis', bbox: [15.90, -16.60, 16.12, -16.35] },
+  casamance: { label: 'Casamance (Ziguinchor, Cap Skirring)', bbox: [12.30, -16.80, 12.90, -16.20] },
+} as const;
+
+export type ZoneId = keyof typeof ZONES;
+
+/**
+ * Familles d'établissements démarchables. Les valeurs sont des expressions
+ * régulières OpenStreetMap : une seule clause par clé, ce qui garde les
+ * requêtes courtes — Overpass tombe en 504 sur les requêtes trop lourdes.
+ */
 export const SECTEURS = {
-  hotel: { tags: ['tourism=hotel', 'tourism=guest_house'], label: 'Hôtellerie' },
-  restaurant: { tags: ['amenity=restaurant', 'amenity=cafe'], label: 'Restauration' },
-  entreprise: { tags: ['office=company', 'office=it', 'office=consulting'], label: 'Entreprises & bureaux' },
-  commerce: { tags: ['shop=boutique', 'shop=clothes', 'shop=furniture'], label: 'Commerce' },
-  sante: { tags: ['amenity=clinic', 'amenity=dentist'], label: 'Santé' },
+  hotel: {
+    label: 'Hôtellerie & hébergement',
+    tags: { tourism: 'hotel|guest_house|resort|hostel|chalet|apartment' },
+  },
+  restaurant: {
+    label: 'Restauration & bars',
+    tags: { amenity: 'restaurant|cafe|bar|fast_food|nightclub|ice_cream' },
+  },
+  entreprise: {
+    label: 'Entreprises & bureaux',
+    tags: {
+      office:
+        'company|it|consulting|advertising_agency|marketing|telecommunication|logistics|engineer|architect|research',
+    },
+  },
+  commerce: {
+    label: 'Commerce & boutiques',
+    tags: {
+      shop: 'boutique|clothes|jewelry|furniture|electronics|mobile_phone|supermarket|car|bakery|florist|shoes|cosmetics',
+    },
+  },
+  beaute: {
+    label: 'Beauté & bien-être',
+    tags: { shop: 'hairdresser|beauty|massage', leisure: 'fitness_centre|spa' },
+  },
+  sante: {
+    label: 'Santé & cliniques',
+    tags: { amenity: 'clinic|dentist|hospital|pharmacy|veterinary', healthcare: '.*' },
+  },
+  education: {
+    label: 'Écoles & formation',
+    tags: { amenity: 'school|college|university|language_school|driving_school|kindergarten' },
+  },
+  immobilier: {
+    label: 'Immobilier & finance',
+    tags: { office: 'estate_agent|insurance|financial|lawyer|accountant', amenity: 'bank' },
+  },
+  loisirs: {
+    label: 'Loisirs, culture & sport',
+    tags: {
+      leisure: 'sports_centre|beach_resort|golf_course|water_park|marina',
+      tourism: 'museum|attraction|theme_park',
+      amenity: 'cinema|theatre|events_venue',
+    },
+  },
+  associatif: {
+    label: 'ONG & associations',
+    tags: { office: 'ngo|association|foundation|government|diplomatic' },
+  },
 } as const;
 
 export type SecteurId = keyof typeof SECTEURS;
@@ -35,20 +102,22 @@ type OverpassElement = {
   tags?: Record<string, string>;
 };
 
-function buildQuery(tags: readonly string[], city: string): string {
-  const clauses = tags
-    .flatMap((tag) => {
-      const [key, value] = tag.split('=');
-      return [`  node["${key}"="${value}"](area.zone);`, `  way["${key}"="${value}"](area.zone);`];
-    })
+function buildQuery(secteur: SecteurId, zone: ZoneId): string {
+  const [south, west, north, east] = ZONES[zone].bbox;
+  const box = `${south},${west},${north},${east}`;
+
+  const clauses = Object.entries(SECTEURS[secteur].tags)
+    .flatMap(([key, pattern]) => [
+      `  node["${key}"~"${pattern}"](${box});`,
+      `  way["${key}"~"${pattern}"](${box});`,
+    ])
     .join('\n');
 
-  return `[out:json][timeout:90];
-area["name"="${city}"]["boundary"="administrative"]->.zone;
+  return `[out:json][timeout:120];
 (
 ${clauses}
 );
-out tags center 400;`;
+out tags center 600;`;
 }
 
 /**
@@ -85,9 +154,9 @@ function postOverpass(query: string) {
   });
 }
 
-export async function scrapeOsm(secteur: SecteurId, city = 'Dakar'): Promise<ScrapedCompany[]> {
-  const { tags, label } = SECTEURS[secteur];
-  const elements = await askOverpass(buildQuery(tags, city));
+export async function scrapeOsm(secteur: SecteurId, zone: ZoneId): Promise<ScrapedCompany[]> {
+  const { label } = SECTEURS[secteur];
+  const elements = await askOverpass(buildQuery(secteur, zone));
   const constateLe = new Date().toISOString();
 
   return elements.flatMap((element): ScrapedCompany[] => {
@@ -127,7 +196,7 @@ export async function scrapeOsm(secteur: SecteurId, city = 'Dakar'): Promise<Scr
       {
         name,
         sector: label,
-        city,
+        city: t['addr:city'] ?? ZONES[zone].label,
         address,
         latitude: element.lat ?? element.center?.lat ?? null,
         longitude: element.lon ?? element.center?.lon ?? null,

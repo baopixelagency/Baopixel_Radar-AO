@@ -2,16 +2,18 @@
  * Vérifie la collecte d'entreprises sans toucher à la base.
  *   npx tsx scripts/check-prospection.ts hotel
  */
-import { scrapeOsm, SECTEURS, type SecteurId } from '../src/lib/prospection/osm';
+import { scrapeOsm, SECTEURS, ZONES, type SecteurId, type ZoneId } from '../src/lib/prospection/osm';
 
 async function main() {
-  const secteurs = (process.argv.slice(2).length
-    ? process.argv.slice(2)
-    : Object.keys(SECTEURS)) as SecteurId[];
+  const [zoneArg, ...secteurArgs] = process.argv.slice(2);
+  const zone = (zoneArg ?? 'dakar') as ZoneId;
+  const secteurs = (secteurArgs.length ? secteurArgs : Object.keys(SECTEURS)) as SecteurId[];
+
+  console.log(`Zone : ${ZONES[zone].label}`);
 
   for (const secteur of secteurs) {
     try {
-      const entreprises = await scrapeOsm(secteur);
+      const entreprises = await scrapeOsm(secteur, zone);
       const avecContact = entreprises.filter((e) => e.phone || e.email || e.website);
 
       console.log(

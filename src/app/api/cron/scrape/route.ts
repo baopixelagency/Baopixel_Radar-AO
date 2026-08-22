@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ingestAllSources } from '@/lib/ingest';
+import { ingestStartupNews } from '@/lib/prospection/ingest';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,9 +31,15 @@ export async function GET(request: NextRequest) {
 
   try {
     const reports = await ingestAllSources({ only: only?.length ? only : undefined });
+
+    // La veille presse tourne avec la collecte : c'est une recherche
+    // quotidienne, elle n'a de valeur que cumulée jour après jour.
+    const startups = only?.length ? null : await ingestStartupNews(createAdminClient());
+
     return NextResponse.json({
       ranAt: new Date().toISOString(),
       reports,
+      startups,
       totalNew: reports.reduce((sum, report) => sum + report.inserted, 0),
     });
   } catch (error) {
