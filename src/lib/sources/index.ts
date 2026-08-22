@@ -3,10 +3,12 @@ import { pfongueSource } from './ong';
 import { senoffreSource } from './senoffre';
 import { marchesDuSenegalSource } from './marchesdusenegal';
 import { tedSource } from './ted';
+import { undpSource } from './undp';
 import type { Source, SourceResult } from './types';
 
 export const SOURCES: Source[] = [
   tedSource,
+  undpSource,
   dcmpSource,
   pfongueSource,
   senoffreSource,

@@ -27,6 +27,23 @@ export function toIsoDate(input: string | null | undefined): string | null {
     if (mois) return `${litteral[3]}-${mois}-${litteral[1].padStart(2, '0')}`;
   }
 
+  // « 25-Aug-26 » : format des portails onusiens, mois anglais abrégé et
+  // année sur deux chiffres. Sans traitement explicite, Date() en tire une
+  // année aberrante.
+  const MOIS_EN: Record<string, string> = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  };
+  const anglais = normalized.match(/(\d{1,2})[\s-]([a-z]{3})[a-z]*[\s-](\d{2,4})/);
+  if (anglais) {
+    const mois = MOIS_EN[anglais[2]];
+    if (mois) {
+      const brut = Number(anglais[3]);
+      const annee = brut > 999 ? brut : brut < 70 ? 2000 + brut : 1900 + brut;
+      return `${annee}-${mois}-${anglais[1].padStart(2, '0')}`;
+    }
+  }
+
   const parsed = new Date(raw);
   if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
 
