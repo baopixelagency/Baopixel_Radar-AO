@@ -5,6 +5,7 @@ import { marchesDuSenegalSource } from './marchesdusenegal';
 import { tedSource } from './ted';
 import { undpSource } from './undp';
 import { ungmSource } from './ungm';
+import { artpSource } from './artp';
 import type { Source, SourceResult } from './types';
 
 export const SOURCES: Source[] = [
@@ -15,6 +16,7 @@ export const SOURCES: Source[] = [
   pfongueSource,
   senoffreSource,
   marchesDuSenegalSource,
+  artpSource,
 ];
 
 export function getSource(id: string): Source | undefined {
