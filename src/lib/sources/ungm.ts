@@ -98,11 +98,20 @@ function parseRows(html: string, country: string): ScrapedTender[] {
       .filter((value) => /^\d{1,2}-[A-Za-z]{3}-\d{4}$/.test(value))
       .pop();
 
+    // Les classes de cellules ne sont pas stables d'une ligne à l'autre :
+    // `.resultInfo1` porte tantôt le numéro d'avis, tantôt la date limite.
+    // Une valeur qui ressemble à une date n'est pas une référence.
+    const candidateReference = cellText('.resultInfo1');
+    const reference =
+      candidateReference && !/\d{1,2}-[A-Za-z]{3}-\d{4}|GMT/.test(candidateReference)
+        ? candidateReference
+        : null;
+
     tenders.push({
       source: 'ungm',
       sourceLabel: 'UNGM — Nations unies',
       externalId: noticeId,
-      reference: cellText('.resultInfo1') || null,
+      reference,
       title,
       organization: cellText('.resultAgency') || 'Nations unies',
       region: country,
