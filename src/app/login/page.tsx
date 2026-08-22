@@ -8,9 +8,7 @@ export default function LoginPage() {
         <span className="text-violet">Bao</span>
         <span className="text-orange">Pixel</span> Radar AO
       </h1>
-      <p className="mt-1 mb-6 text-sm text-gris">
-        Connectez-vous avec le compte utilisé pour Studio Facturation.
-      </p>
+      <div className="mt-6" />
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>

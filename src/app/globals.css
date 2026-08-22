@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 
-/* Palette reprise de BaoPixel Studio Facturation, pour que les deux outils
-   internes aient la même identité. */
+/* Couleurs exactes des SVG de marque (site-vitrine/public/brand) :
+   violet #662483, orange #F39200. */
 :root {
-  --bp-violet: #5c2d8c;
-  --bp-violet-d: #43206a;
-  --bp-violet-l: #f0ebf8;
-  --bp-violet-ll: #f8f5fc;
-  --bp-orange: #f47920;
-  --bp-orange-l: #fdf0e4;
+  --bp-violet: #662483;
+  --bp-violet-d: #4c1b62;
+  --bp-violet-l: #f1eaf6;
+  --bp-violet-ll: #f9f5fb;
+  --bp-orange: #f39200;
+  --bp-orange-l: #fdf1e0;
   --bp-noir: #1a1a1a;
   --bp-gris: #6b6b6b;
   --bp-gris-l: #9a9aa5;
@@ -22,12 +22,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bp-violet: #9a6fe0;
-    --bp-violet-d: #7a4fc0;
-    --bp-violet-l: #241c38;
-    --bp-violet-ll: #1b1529;
-    --bp-orange: #ff9a4d;
-    --bp-orange-l: #2e2013;
+    --bp-violet: #b478d6;
+    --bp-violet-d: #9557bb;
+    --bp-violet-l: #2a1b33;
+    --bp-violet-ll: #1e1526;
+    --bp-orange: #ffa733;
+    --bp-orange-l: #332411;
     --bp-noir: #f1eef8;
     --bp-gris: #b4aec4;
     --bp-gris-l: #7a7490;
