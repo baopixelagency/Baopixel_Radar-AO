@@ -1,6 +1,28 @@
 import { createSupabaseServerClient } from './supabase/server';
 import type { SourceRun, Status, Tender } from './types';
 
+/**
+ * Levée quand les tables ao_* n'existent pas encore : le schéma SQL n'a pas
+ * été exécuté dans Supabase. Ce n'est pas une panne mais une étape
+ * d'installation, et l'interface doit le dire au lieu de planter.
+ */
+export class SchemaMissingError extends Error {
+  constructor() {
+    super("Les tables ao_* sont absentes de Supabase.");
+    this.name = 'SchemaMissingError';
+  }
+}
+
+type SupabaseError = { code?: string; message: string };
+
+/** PostgREST renvoie PGRST205 quand la table est introuvable dans son cache. */
+function rethrow(error: SupabaseError, context: string): never {
+  if (error.code === 'PGRST205' || /Could not find the table/i.test(error.message)) {
+    throw new SchemaMissingError();
+  }
+  throw new Error(`${context} : ${error.message}`);
+}
+
 export type TenderFilters = {
   search?: string;
   source?: string;
@@ -41,14 +63,14 @@ export async function fetchTenders(filters: TenderFilters = {}): Promise<Tender[
   }
 
   const { data, error } = await query;
-  if (error) throw new Error(`Lecture des avis impossible : ${error.message}`);
+  if (error) rethrow(error, 'Lecture des avis impossible');
   return (data ?? []) as Tender[];
 }
 
 export async function fetchTender(id: string): Promise<Tender | null> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.from('ao_tenders').select('*').eq('id', id).maybeSingle();
-  if (error) throw new Error(`Lecture de l'avis impossible : ${error.message}`);
+  if (error) rethrow(error, "Lecture de l'avis impossible");
   return (data as Tender) ?? null;
 }
 
@@ -62,7 +84,7 @@ export async function fetchPipeline(): Promise<Tender[]> {
     .order('deadline', { ascending: true, nullsFirst: false })
     .limit(300);
 
-  if (error) throw new Error(`Lecture du pipeline impossible : ${error.message}`);
+  if (error) rethrow(error, 'Lecture du pipeline impossible');
   return (data ?? []) as Tender[];
 }
 
@@ -75,7 +97,7 @@ export async function fetchLastRuns(): Promise<SourceRun[]> {
     .order('ran_at', { ascending: false })
     .limit(60);
 
-  if (error) throw new Error(`Lecture du journal impossible : ${error.message}`);
+  if (error) rethrow(error, 'Lecture du journal impossible');
 
   const runs = (data ?? []) as SourceRun[];
   const latest = new Map<string, SourceRun>();

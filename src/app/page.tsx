@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { Filters } from '@/components/Filters';
 import { TenderCard } from '@/components/TenderCard';
-import { fetchTenders } from '@/lib/queries';
+import { fetchTenders, SchemaMissingError } from '@/lib/queries';
+import { SetupNotice } from '@/components/SetupNotice';
 import { daysUntil } from '@/lib/dates';
 import type { Status } from '@/lib/types';
 
@@ -16,13 +17,19 @@ function first(value: string | string[] | undefined): string | undefined {
 export default async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
 
-  const tenders = await fetchTenders({
-    search: first(params.q),
-    source: first(params.source),
-    status: (first(params.statut) as Status | 'tous') ?? 'tous',
-    minScore: Number(first(params.score) ?? 35),
-    includeExpired: first(params.echus) === '1',
-  });
+  let tenders;
+  try {
+    tenders = await fetchTenders({
+      search: first(params.q),
+      source: first(params.source),
+      status: (first(params.statut) as Status | 'tous') ?? 'tous',
+      minScore: Number(first(params.score) ?? 35),
+      includeExpired: first(params.echus) === '1',
+    });
+  } catch (error) {
+    if (error instanceof SchemaMissingError) return <SetupNotice />;
+    throw error;
+  }
 
   const urgent = tenders.filter((tender) => {
     const days = daysUntil(tender.deadline);

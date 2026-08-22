@@ -1,12 +1,19 @@
 import Link from 'next/link';
-import { fetchPipeline } from '@/lib/queries';
+import { fetchPipeline, SchemaMissingError } from '@/lib/queries';
+import { SetupNotice } from '@/components/SetupNotice';
 import { DeadlinePill } from '@/components/DeadlinePill';
 import { PIPELINE_COLUMNS, STATUS_LABELS } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PipelinePage() {
-  const tenders = await fetchPipeline();
+  let tenders;
+  try {
+    tenders = await fetchPipeline();
+  } catch (error) {
+    if (error instanceof SchemaMissingError) return <SetupNotice />;
+    throw error;
+  }
 
   return (
     <div className="space-y-5">

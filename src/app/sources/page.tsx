@@ -1,4 +1,5 @@
-import { fetchLastRuns, countByStatus } from '@/lib/queries';
+import { fetchLastRuns, countByStatus, SchemaMissingError } from '@/lib/queries';
+import { SetupNotice } from '@/components/SetupNotice';
 import { SOURCES } from '@/lib/sources';
 import { STATUS_LABELS, type Status } from '@/lib/types';
 import { signOut } from '@/app/actions';
@@ -6,7 +7,13 @@ import { signOut } from '@/app/actions';
 export const dynamic = 'force-dynamic';
 
 export default async function SourcesPage() {
-  const [runs, counts] = await Promise.all([fetchLastRuns(), countByStatus()]);
+  let runs, counts;
+  try {
+    [runs, counts] = await Promise.all([fetchLastRuns(), countByStatus()]);
+  } catch (error) {
+    if (error instanceof SchemaMissingError) return <SetupNotice />;
+    throw error;
+  }
   const runBySource = new Map(runs.map((run) => [run.source, run]));
 
   return (

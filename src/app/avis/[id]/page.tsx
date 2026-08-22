@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { fetchTender } from '@/lib/queries';
+import { fetchTender, SchemaMissingError } from '@/lib/queries';
+import { SetupNotice } from '@/components/SetupNotice';
 import { StatusSelect } from '@/components/StatusSelect';
 import { ScoreBadge } from '@/components/ScoreBadge';
 import { DeadlinePill } from '@/components/DeadlinePill';
@@ -11,7 +12,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function TenderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const tender = await fetchTender(id);
+  let tender;
+  try {
+    tender = await fetchTender(id);
+  } catch (error) {
+    if (error instanceof SchemaMissingError) return <SetupNotice />;
+    throw error;
+  }
   if (!tender) notFound();
 
   const facts: [string, string | null][] = [
