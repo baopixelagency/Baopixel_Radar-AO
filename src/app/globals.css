@@ -56,8 +56,20 @@
   --color-vert: var(--bp-green);
   --color-rouge: var(--bp-red);
 
-  --font-display: 'Syne', system-ui, sans-serif;
-  --font-sans: 'Outfit', system-ui, sans-serif;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+}
+
+/* Les titres prennent une largeur étendue : c'est ce qui distingue Archivo
+   d'une grotesque neutre, sans changer de famille. */
+.font-display {
+  font-variation-settings: 'wdth' 112;
+  letter-spacing: -0.015em;
+}
+
+/* Les montants ne doivent jamais danser d'une ligne à l'autre. */
+table, .tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 body {

@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Syne, Outfit } from 'next/font/google';
+import { Archivo } from 'next/font/google';
 import './globals.css';
 
-const syne = Syne({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-syne' });
-const outfit = Outfit({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--font-outfit' });
+// Une seule famille variable : l'axe de largeur donne aux titres leur présence,
+// et les chiffres tabulaires tiennent les colonnes de montants alignées.
+const archivo = Archivo({
+  subsets: ['latin'],
+  axes: ['wdth'],
+  variable: '--font-archivo',
+});
 
 export const metadata: Metadata = {
   title: 'BaoPixel — Radar Appels d’offres',
@@ -21,7 +26,7 @@ const NAV = [
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body className={`${syne.variable} ${outfit.variable} min-h-screen`}>
+      <body className={`${archivo.variable} min-h-screen`}>
         <header className="sticky top-0 z-20 border-b border-line bg-card/90 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             <Link href="/" className="font-display text-lg font-extrabold tracking-tight">
