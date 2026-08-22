@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from './supabase/server';
 import type { SourceRun, Status, Tender } from './types';
+import type { Company } from './prospection/types';
 
 /**
  * Levée quand les tables ao_* n'existent pas encore : le schéma SQL n'a pas
@@ -134,4 +135,18 @@ export async function countByStatus(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const row of data ?? []) counts[row.status] = (counts[row.status] ?? 0) + 1;
   return counts;
+}
+
+export async function fetchCompanies(): Promise<Company[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from('ao_companies')
+    .select('*')
+    // Les fiches déjà travaillées passent devant, puis l'ordre alphabétique.
+    .order('status', { ascending: true })
+    .order('name', { ascending: true })
+    .limit(500);
+
+  if (error) rethrow(error, 'Lecture des entreprises impossible');
+  return (data ?? []) as Company[];
 }

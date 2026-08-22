@@ -3,7 +3,7 @@
  * encore : c'est la première chose que voit quelqu'un qui déploie l'app, donc
  * il doit donner la marche à suivre plutôt qu'une trace d'erreur.
  */
-export function SetupNotice() {
+export function SetupNotice({ migration = 'supabase_schema.sql' }: { migration?: string }) {
   return (
     <div className="bp-card mx-auto max-w-2xl rounded-xl p-7">
       <h1 className="font-display text-xl font-extrabold">Une étape avant de démarrer</h1>
@@ -28,7 +28,7 @@ export function SetupNotice() {
           <span>
             Collez le contenu de{' '}
             <code className="rounded bg-violet-l px-1.5 py-0.5 text-xs text-violet">
-              supabase_schema.sql
+              {migration}
             </code>{' '}
             (à la racine du projet) et lancez-le.
           </span>

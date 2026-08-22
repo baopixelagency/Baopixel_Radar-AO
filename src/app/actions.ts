@@ -8,6 +8,9 @@ import { parseAnnouncement } from '@/lib/parse-pasted';
 import { scoreTender } from '@/lib/scoring';
 import { titleKeyOf } from '@/lib/ingest';
 import { STATUSES, type Status } from '@/lib/types';
+import { ingestCompanies } from '@/lib/prospection/ingest';
+import type { SecteurId } from '@/lib/prospection/osm';
+import { COMPANY_STATUSES, type CompanyStatus } from '@/lib/prospection/types';
 
 export async function updateStatus(id: string, status: Status) {
   if (!STATUSES.includes(status)) throw new Error(`Statut inconnu : ${status}`);
@@ -105,6 +108,29 @@ export async function runCollection() {
   // l'état du composant, qu'un nouveau rendu effacerait aussitôt.
   revalidatePath('/');
   revalidatePath('/pipeline');
+  return reports;
+}
+
+export async function updateCompanyStatus(id: string, status: CompanyStatus) {
+  if (!COMPANY_STATUSES.includes(status)) throw new Error(`Statut inconnu : ${status}`);
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from('ao_companies').update({ status }).eq('id', id);
+  if (error) throw new Error(`Mise à jour impossible : ${error.message}`);
+
+  revalidatePath('/prospection');
+}
+
+/** Collecte d'entreprises lancée depuis l'interface, sous la session en cours. */
+export async function runProspection(secteurs: string[], city: string) {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Connexion requise pour lancer une collecte.');
+
+  const reports = await ingestCompanies(supabase, secteurs as SecteurId[], city.trim() || 'Dakar');
+  revalidatePath('/prospection');
   return reports;
 }
 
