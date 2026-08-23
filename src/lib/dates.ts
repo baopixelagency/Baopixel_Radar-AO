@@ -1,3 +1,25 @@
+const MOIS_FR: Record<string, string> = {
+  janvier: '01', fevrier: '02', mars: '03', avril: '04', mai: '05', juin: '06',
+  juillet: '07', aout: '08', septembre: '09', octobre: '10', novembre: '11', decembre: '12',
+};
+
+/**
+ * Résout un nom de mois français, complet ou abrégé. L'ARTP écrit « 16 avr
+ * 2026 » ou « 17 jan 2026 » : sans reconnaissance des abréviations, ces dates
+ * étaient perdues sans le moindre signal, et l'avis se retrouvait sans
+ * échéance — donc impossible à prioriser.
+ *
+ * La résolution par préfixe n'accepte qu'une correspondance unique : « jui »
+ * désigne aussi bien juin que juillet, et deviner serait pire que renoncer.
+ */
+function moisFrancais(token: string): string | null {
+  if (MOIS_FR[token]) return MOIS_FR[token];
+  if (token.length < 3) return null;
+
+  const candidats = Object.entries(MOIS_FR).filter(([nom]) => nom.startsWith(token));
+  return candidats.length === 1 ? candidats[0][1] : null;
+}
+
 /** Convertit une date en ISO yyyy-mm-dd, ou null si illisible. */
 export function toIsoDate(input: string | null | undefined): string | null {
   if (!input) return null;
@@ -15,15 +37,11 @@ export function toIsoDate(input: string | null | undefined): string | null {
   const iso = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return iso[0];
 
-  // « 12 août 2026 »
-  const MOIS: Record<string, string> = {
-    janvier: '01', fevrier: '02', mars: '03', avril: '04', mai: '05', juin: '06',
-    juillet: '07', aout: '08', septembre: '09', octobre: '10', novembre: '11', decembre: '12',
-  };
+  // « 12 août 2026 », « 16 avr 2026 »
   const normalized = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const litteral = normalized.match(/(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
+  const litteral = normalized.match(/(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})/);
   if (litteral) {
-    const mois = MOIS[litteral[2]];
+    const mois = moisFrancais(litteral[2]);
     if (mois) return `${litteral[3]}-${mois}-${litteral[1].padStart(2, '0')}`;
   }
 

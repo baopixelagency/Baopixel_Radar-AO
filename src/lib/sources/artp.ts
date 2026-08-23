@@ -9,35 +9,39 @@ const LISTING = `${BASE}/espace-professionnels/appels-d-offres`;
 
 /**
  * L'ARTP régule les télécoms et les postes : elle achète surtout des sondes de
- * mesure, des licences et du matériel réseau.
+ * mesure, des licences et du matériel réseau. La source est conservée parce
+ * qu'elle coûte une requête et capte les rares marchés de communication de
+ * l'autorité, pas parce qu'elle alimente un flux.
  *
- * Rendement mesuré sur ses 88 avis publiés : un seul relève du métier de
- * BaoPixel — une sélection d'agence de communication. La source est conservée
- * parce qu'elle coûte une requête et qu'elle capte ce marché-là quand il
- * revient, pas parce qu'elle alimente un flux.
+ * Le listing porte une date par avis, et c'est la **date limite de dépôt** —
+ * le libellé du site le dit explicitement (« Date limite : »). La prendre pour
+ * une date de publication, comme le faisait la première version, privait tous
+ * ces avis d'échéance : impossible alors de les prioriser, alors même que
+ * l'information était là.
+ *
+ * L'ARTP ne publie nulle part la date de parution, ni sur le listing ni sur la
+ * fiche détail. `publishedAt` reste donc vide, ce qui est exact.
  */
 async function scrape(): Promise<ScrapedTender[]> {
   // Comme le portail DCMP, artp.sn présente un certificat que Node refuse.
-  const $ = cheerio.load(await fetchText(LISTING, { insecure: true, timeoutMs: 45_000 }));
+  const $ = cheerio.load(await fetchText(LISTING, { insecure: true, timeoutMs: 60_000 }));
   const seen = new Set<string>();
   const tenders: ScrapedTender[] = [];
 
-  $('a[href*="/espace-professionnels/appels-d-offres/"]').each((_, anchor) => {
-    const $anchor = $(anchor);
-    const href = $anchor.attr('href');
-    const title = $anchor.text().replace(/\s+/g, ' ').trim();
+  $('article.node--type-appel-d-offre').each((_, article) => {
+    const $article = $(article);
 
-    // Le listing répète chaque lien (titre puis « lire la suite ») ; seul le
-    // libellé complet nous intéresse.
-    if (!href || title.length < 25) return;
+    const $link = $article.find('h3.card-title a[href*="appels-d-offres/"]').first();
+    const href = $link.attr('href');
+    const title = $link.text().replace(/\s+/g, ' ').trim();
+    if (!href || !title) return;
 
-    const slug = href.split('/').pop();
+    const slug = href.split('/').filter(Boolean).pop();
     if (!slug || seen.has(slug)) return;
     seen.add(slug);
 
-    // La date se trouve dans la carte parente, au format français.
-    const cardText = $anchor.closest('article, .card, .views-row').text();
-    const publishedAt = toIsoDate(cardText.match(/\d{1,2}[/.-]\d{1,2}[/.-]\d{4}/)?.[0] ?? null);
+    // « 07 oct 2026 » : mois français abrégé, géré par toIsoDate.
+    const deadline = toIsoDate($article.find('.date-ao').first().text().trim());
 
     tenders.push({
       source: 'artp',
@@ -46,8 +50,8 @@ async function scrape(): Promise<ScrapedTender[]> {
       title,
       organization: 'Autorité de Régulation des Télécommunications et des Postes (ARTP)',
       url: href.startsWith('http') ? href : `${BASE}${href}`,
-      publishedAt,
-      deadline: null,
+      publishedAt: null,
+      deadline,
     });
   });
 
